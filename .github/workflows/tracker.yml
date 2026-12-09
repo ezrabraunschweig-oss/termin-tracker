@@ -1,0 +1,33 @@
+# Datei im Repository unter:  .github/workflows/tracker.yml
+name: Termin-Tracker
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"   # etwa alle 10 Minuten (GitHub startet teils verspätet)
+  workflow_dispatch:          # zum manuellen Testen über den Knopf "Run workflow"
+
+concurrency:
+  group: tracker
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      # Merkt sich, welche Termine schon gemeldet wurden (sonst kämen Doppelmeldungen)
+      - uses: actions/cache@v4
+        with:
+          path: stva_state.json
+          key: state-${{ github.run_id }}
+          restore-keys: state-
+
+      - name: Freie Termine prüfen
+        env:
+          STVA_HALTER: ${{ secrets.STVA_HALTER }}
+          STVA_GEBURTSDATUM: ${{ secrets.STVA_GEBURTSDATUM }}
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          STVA_ORTE: "AL"        # AL, BU, GT, HI, RE, WI oder ALL
+        run: python3 stva_tracker.py --once
